@@ -6,6 +6,7 @@ from src.controllers.jaccard_controller import jaccard
 from src.controllers.comparison_controller import comparison
 from src.controllers.importacao_controller import importacao
 from src.controllers.entrega_jaccard_controller import entrega_jaccard
+from src.controllers.analise_geral_controller import analise_geral
 
 blueprints = [
     (home, "/api/"),
@@ -15,4 +16,5 @@ blueprints = [
     (comparison, "/api/comparison"),
     (importacao, "/api/importacao"),
     (entrega_jaccard, "/api/entrega-jaccard"),
+    (analise_geral, "/api/analise-geral"),
 ]
