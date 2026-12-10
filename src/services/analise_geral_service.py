@@ -19,10 +19,7 @@ class AnaliseGeralService:
 
     @staticmethod
     def filtrar_pares(analises):
-        # De cada par da matriz, guarda só os campos dos gráficos.
-        # antes: {'user': 12, 'compared_with': 15, 'hamming_distance': 9,
-        #         'jaccard_index': 0.82, 'user_aplicacoes': [...], ...}
-        # depois: {'hamming_distance': 9, 'jaccard_index': 0.82, 'diff_entrega_segundos': 360}
+
         pares = []
         for analise in analises:
             for item in analise['comparison_matrix']:
@@ -38,12 +35,6 @@ class AnaliseGeralService:
 
     @staticmethod
     def _diff_entrega_segundos(aplicacoes_aluno1, aplicacoes_aluno2):
-        # Mesma regra de EntregaJaccardService._avg_diff_segundos_par:
-        # compara cada área com a mesma área do outro aluno e tira a média.
-        # Exemplo: COD 10:00 x 10:02 (120 s) e MAT 15:30 x 15:20 (600 s) -> 360 s
-
-        # antes: [{'tipoProva': 'COD', 'dataHoraFim': '2025-09-19T10:02:00'}, ...]
-        # depois: {'COD': '2025-09-19T10:02:00', ...}
         fim_por_area_aluno2 = {}
         for aplicacao in aplicacoes_aluno2:
             fim_por_area_aluno2[aplicacao['tipoProva']] = aplicacao['dataHoraFim']
