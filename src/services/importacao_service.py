@@ -202,6 +202,7 @@ def importar_csvs(
     periodo: str,
     bimestre: str,
     turmas: str,
+    titulo: str | None = None,
 ) -> dict:
 
     engine   = _engine()
@@ -267,7 +268,7 @@ def importar_csvs(
         _create_users(engine)
 
         # A prova é localizada uma única vez; daqui em diante todas as etapas usam o idProva
-        id_prova = _create_contest(engine, ano_aplicacao, serie, periodo, bimestre, turmas)
+        id_prova = _create_contest(engine, ano_aplicacao, serie, periodo, bimestre, turmas, titulo)
 
         _create_aplicacoes(engine, id_prova)
         _create_questions(engine, id_prova)
@@ -348,9 +349,14 @@ def _create_users(engine):
                 continue
 
 
-def _create_contest(engine, ano_aplicacao: int, serie: int, periodo: str, bimestre: str, turmas: str) -> int:
+def _create_contest(engine, ano_aplicacao: int, serie: int, periodo: str, bimestre: str, turmas: str,
+                    titulo: str | None = None) -> int:
     """Devolve o idProva da prova com exatamente esta identificação (mesmo ano, série,
-    período, bimestre e conjunto de turmas), criando-a se ainda não existir.
+    período, bimestre, conjunto de turmas e título), criando-a se ainda não existir.
+
+    Sem título próprio vale o padrão ('1 ano - matutino - 1B - ABCD'), que é o que sempre foi
+    gravado. Um título próprio deixa a mesma turma ter mais de uma prova, por exemplo a das áreas
+    juntas e uma só de COD ('... - ABCD - COD').
 
     Turmas que se cruzam com outra prova já foram barradas no Laravel (PROVA::conflitoDeTurmas).
     """
@@ -359,6 +365,7 @@ def _create_contest(engine, ano_aplicacao: int, serie: int, periodo: str, bimest
         "serie":         str(serie),  # texto: ENUM('1','2','3') trata número como posição
         "periodo":       periodo,
         "bimestre":      bimestre,
+        "titulo":        titulo or f"{serie} ano - {periodo} - {bimestre} - {turmas}",
     }
     with engine.begin() as conn:
         id_prova = conn.execute(text("""
@@ -369,6 +376,7 @@ def _create_contest(engine, ano_aplicacao: int, serie: int, periodo: str, bimest
               AND p.serie        = :serie
               AND p.periodo      = :periodo
               AND p.bimestre     = :bimestre
+              AND p.titulo       = :titulo
             GROUP BY p.idProva
             HAVING GROUP_CONCAT(t.letra ORDER BY t.letra SEPARATOR '') = :turmas
         """), {**chave, "turmas": turmas}).scalar()
@@ -382,7 +390,7 @@ def _create_contest(engine, ano_aplicacao: int, serie: int, periodo: str, bimest
                                    salvarTempoResposta, createdBy)
                 VALUES (:titulo, :ano_aplicacao, :serie, :periodo, :bimestre, 0,
                         (SELECT id FROM users WHERE email = 'admin@gmail.com'))
-            """), {**chave, "titulo": f"{serie} ano - {periodo} - {bimestre} - {turmas}"}).lastrowid
+            """), chave).lastrowid
 
             conn.execute(text(
                 "INSERT INTO PROVA_TURMA (idProva, letra) VALUES (:id_prova, :letra)"
