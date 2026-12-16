@@ -69,6 +69,7 @@ def compare_similarity(query_args):
         'contest_info': contest_info
     }
 
+    #Retorna os maiores primeiro e o extends coloca o valor na chave comparision_matrix
     response_data['comparison_matrix'].extend([
         {
             'user': item['user'],
@@ -88,7 +89,7 @@ def compare_similarity(query_args):
         }
         for item in sorted(
             comparison_matrix,
-            key=lambda x: x.get('jaccard_index', 0),
+            key=lambda x: x.get('jaccard_index', 0), # x => (x.id)
             reverse=True
         )
     ])

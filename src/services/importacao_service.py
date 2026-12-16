@@ -92,7 +92,6 @@ def _ler_planilha(conteudo: bytes, nome_arquivo: str) -> pd.DataFrame:
 
 
 def _normalizar_respostas(respostas: pd.Series) -> pd.Series:
-    """Mesma normalização para alunos e gabarito; se divergirem, a alternativa certa não casa."""
     return respostas.astype(str).str.strip().str.upper()
 
 
