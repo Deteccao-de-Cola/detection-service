@@ -9,7 +9,9 @@ class AnaliseGeralService:
     def buscar_analises():
         # Só provas que já foram analisadas
         linhas = db.session.execute(
-            db.text("SELECT ultimaAnalise FROM PROVA WHERE ultimaAnalise IS NOT NULL")
+            #Pega somente as provas com a concatenação de pelo menos 2 areas do conhecimento 
+            # SELECT idProva, count(*) FROM APLICACAO_PROVA GROUP BY idProva having count(*) > 2
+            db.text("SELECT P.ultimaAnalise FROM PROVA P WHERE P.ultimaAnalise IS NOT NULL  AND (SELECT COUNT(*) FROM APLICACAO_PROVA AP WHERE AP.idProva = P.idProva) >= 2")
         ).fetchall()
 
         analises = []
