@@ -28,6 +28,7 @@ def importar():
     periodo  = (request.form.get('periodo') or '').strip().lower()
     bimestre = (request.form.get('bimestre') or '').strip().upper()
     turmas   = (request.form.get('turmas') or '').strip().upper()
+    titulo   = (request.form.get('titulo') or '').strip() or None
 
     try:
         ano_aplicacao = int(request.form.get('anoAplicacao', 0))
@@ -45,6 +46,8 @@ def importar():
         return {"mensagem": "Campo 'bimestre' deve ser 1B ou 2B"}, 400
     if not turmas or not set(turmas) <= LETRAS_TURMA or len(set(turmas)) != len(turmas):
         return {"mensagem": "Campo 'turmas' deve ter letras de A a X, sem repetir (ex.: IJKLMN)"}, 400
+    if titulo and len(titulo) > 100:                       # PROVA.titulo é VARCHAR(100)
+        return {"mensagem": "Campo 'titulo' deve ter no máximo 100 caracteres"}, 400
 
     arquivos = []
     for campo, area in CAMPOS_AREA.items():
@@ -76,6 +79,7 @@ def importar():
                 periodo=periodo,
                 bimestre=bimestre,
                 turmas=turmas,
+                titulo=titulo,
             )
     except PlanilhaInvalida as e:
         return {"mensagem": str(e)}, 400
