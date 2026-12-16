@@ -84,8 +84,6 @@ def _ler_csv(conteudo: bytes) -> pd.DataFrame:
 def _ler_planilha(conteudo: bytes, nome_arquivo: str) -> pd.DataFrame:
     """Lê um CSV ou XLSX em memória. Tudo como texto, para '40' não virar '40.0'."""
     try:
-        if nome_arquivo.lower().endswith(('.xlsx', '.xlsm')):
-            return pd.read_excel(io.BytesIO(conteudo), dtype=str)
         return _ler_csv(conteudo)
     except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError) as e:
         raise PlanilhaInvalida(f"Não foi possível ler '{nome_arquivo}': {str(e).strip()}") from e
