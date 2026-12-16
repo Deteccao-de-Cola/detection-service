@@ -104,6 +104,22 @@ class ImportacaoResponseSchema(ma.Schema):
     mensagem = ma.fields.Str()
 
 
+class TurmaAlunosSchema(ma.Schema):
+    turma = ma.fields.Str()
+    alunos = ma.fields.Int()
+
+
+class TurmaForaDoPadraoSchema(ma.Schema):
+    valor = ma.fields.Str()
+    alunos = ma.fields.Int()
+
+
+class TurmasPlanilhaResponseSchema(ma.Schema):
+    turmas = ma.fields.List(ma.fields.Nested(TurmaAlunosSchema))
+    fora_do_padrao = ma.fields.List(ma.fields.Nested(TurmaForaDoPadraoSchema))
+    mensagem = ma.fields.Str()                 # só nas respostas de erro
+
+
 class KmeansClusterAssignmentSchema(ma.Schema):
     user = ma.fields.Raw()
     cluster = ma.fields.Int()
