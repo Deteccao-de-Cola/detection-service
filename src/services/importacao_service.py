@@ -1,5 +1,6 @@
 import io
 import csv
+import re
 import pandas as pd
 from faker import Faker
 from sqlalchemy import create_engine, text
@@ -23,6 +24,7 @@ fake = Faker('pt_BR')
 
 
 AREAS_VALIDAS = ('COD', 'CN', 'HUM', 'MAT')
+LETRAS_TURMA = set("ABCDEFGHIJKLMNOPQRSTUVWX")
 SEPARADORES_CSV = (',', ';', '\t')
 
 class PlanilhaInvalida(ValueError):
@@ -93,6 +95,67 @@ def _normalizar_respostas(respostas: pd.Series) -> pd.Series:
     return respostas.astype(str).str.strip().str.upper()
 
 
+def _abrir_planilha(conteudo: bytes, nome_arquivo: str) -> tuple[pd.DataFrame, list[str], int]:
+    df = _ler_planilha(conteudo, nome_arquivo)
+
+    if str(df.iloc[0, 0]).strip().upper() == "RESPOSTA":
+        df = df.iloc[1:].reset_index(drop=True)
+
+    #para encontrar as colunas fixas (carimbo, pontuação, turma e ID)
+    nomes = [str(c).strip().upper().replace('-', '') for c in df.columns]
+
+    # Sem fallback: o ID é a única chave do aluno, e adivinhar a coluna mistura alunos
+    if 'ID' not in nomes:
+        raise PlanilhaInvalida(f"'{nome_arquivo}' não tem a coluna ID, que identifica o aluno.")
+
+    return df, nomes, nomes.index('ID')
+
+
+def _letra_da_turma(valor) -> str:
+    """'1º I' -> 'I'. Tira o que vem antes da primeira letra (o ano) e deixa o resto em maiúsculas."""
+    if not isinstance(valor, str):
+        return ''
+    return re.sub(r'^[^a-zA-Z]+', '', valor).strip().upper()
+
+
+def _turma_pertence(valor, grupo: str) -> bool:
+    if not isinstance(valor, str):                 # célula de turma vazia (NaN)
+        return False
+    letra = _letra_da_turma(valor)
+    if len(grupo) == 1:
+        # Prova de uma turma só: igualdade. O 'in' abaixo deixaria passar o texto vazio
+        # (turma escrita só como '1º'), que entraria na prova de todas as turmas do arquivo.
+        return letra == grupo
+    return letra in grupo
+
+
+def listar_turmas(conteudo: bytes, nome_arquivo: str) -> dict:
+    """Conta os alunos de cada turma na coluna de turma da planilha, sem importar nada.
+
+    Serve para importar uma prova por turma sem depender das letras do nome do arquivo.
+    O que não der uma letra de A a X ('1º', 'IJ', vazio) vai em 'fora_do_padrao', com o texto
+    como veio, para não sumir sem aviso. Cada aluno (ID) conta uma vez, como na importação."""
+    df, nomes, col_id = _abrir_planilha(conteudo, nome_arquivo)
+    col_turma = _achar_coluna(nomes, ['SÉRIE', 'TURMA'], padrao=2)
+
+    df  = df.drop_duplicates(subset=df.columns[col_id], keep='last')
+    df  = df[df.iloc[:, col_id].apply(_parse_user_id).notna()]
+
+    por_turma, fora_do_padrao = {}, {}
+    for valor in df.iloc[:, col_turma]:
+        letra = _letra_da_turma(valor)
+        if len(letra) == 1 and letra in LETRAS_TURMA:
+            por_turma[letra] = por_turma.get(letra, 0) + 1
+        else:
+            texto = valor.strip() if isinstance(valor, str) and valor.strip() else '(vazio)'
+            fora_do_padrao[texto] = fora_do_padrao.get(texto, 0) + 1
+
+    return {
+        "turmas":         [{"turma": letra, "alunos": n} for letra, n in sorted(por_turma.items())],
+        "fora_do_padrao": [{"valor": texto, "alunos": n} for texto, n in sorted(fora_do_padrao.items())],
+    }
+
+
 def _processar_csv_bytes(
     conteudo: bytes,
     nome_arquivo: str,
@@ -103,34 +166,23 @@ def _processar_csv_bytes(
     grupo: str,
 ) -> tuple[list[dict], dict, dict]:
     """Lê um CSV ou XLSX em memória e retorna as linhas prontas para INSERT."""
-    df = _ler_planilha(conteudo, nome_arquivo)
-
-    if str(df.iloc[0, 0]).strip().upper() == "RESPOSTA":
-        df = df.iloc[1:].reset_index(drop=True)
-
-    #para encontrar as colunas fixas (carimbo, pontuação, turma e ID)
-    nomes = [str(c).strip().upper().replace('-', '') for c in df.columns]
+    # para encontrar as colunas fixas (carimbo, pontuação, turma e ID)
+    df, nomes, col_id = _abrir_planilha(conteudo, nome_arquivo)
 
     col_data  = _achar_coluna(nomes, ['CARIMBO'], padrao=0)
     col_pont  = _achar_coluna(nomes, ['PONTUA'], padrao=1)
     col_turma = _achar_coluna(nomes, ['SÉRIE', 'TURMA'], padrao=2)
 
-    # Sem fallback: o ID é a única chave do aluno, e adivinhar a coluna mistura alunos
-    if 'ID' not in nomes:
-        raise PlanilhaInvalida(f"'{nome_arquivo}' não tem a coluna ID, que identifica o aluno.")
-    
-    
-    col_id   = nomes.index('ID')
     df       = df.drop_duplicates(subset=df.columns[col_id], keep='last')
     user_ids = df.iloc[:, col_id].apply(_parse_user_id).values
 
     datas    = df.iloc[:, col_data]
     dayfirst = bool(datas.astype(str).str.match(r'\s*\d{1,2}/\d{1,2}/\d{4}').any())
 
-
-
     pontuacao_map = dict(zip(user_ids, df.iloc[:, col_pont].apply(_parse_pontuacao).values))
     momento_map   = dict(zip(user_ids, pd.to_datetime(datas, errors='coerce', dayfirst=dayfirst).values))
+    
+    turma_map   = dict(zip(user_ids, df.iloc[:, col_turma].values))
 
     colunas_fixas = [df.columns[col_data], df.columns[col_pont], df.columns[col_turma], df.columns[col_id]]
 
@@ -174,22 +226,28 @@ def _processar_csv_bytes(
     df_melted["resposta"]        = _normalizar_respostas(df_melted["resposta"])
     df_melted["momento_entrega"] = df_melted["user_id"].apply(lambda uid: momento_map.get(uid))
     df_melted["pontuacao"]       = df_melted["user_id"].apply(lambda uid: pontuacao_map.get(uid))
+    df_melted["turma"]           = df_melted["user_id"].apply(lambda uid: turma_map.get(uid))
+    
 
-    rows = [
-        {
-            "periodo":          periodo,
-            "semestre":         semestre,
-            "turma_ano":        turma_ano,
-            "areaConhecimento": area,
-            "resposta":         row["resposta"],
-            "user_id":          int(row["user_id"]),
-            "questao":          str(row["questao"]),
-            "grupo":            grupo,
-            "momento_entrega":  row["momento_entrega"].strftime("%Y-%m-%d %H:%M:%S") if pd.notna(row["momento_entrega"]) else None,
-            "pontuacao":        int(row["pontuacao"]) if pd.notna(row["pontuacao"]) else None,
-        }
-        for _, row in df_melted.iterrows()
-    ]
+
+    rows = []
+    for _, row in df_melted.iterrows():
+        if row["turma"] and _turma_pertence(row["turma"], grupo):
+            rows.append(
+                {
+                    "periodo":          periodo,
+                    "semestre":         semestre,
+                    "turma_ano":        turma_ano,
+                    "areaConhecimento": area,
+                    "resposta":         row["resposta"],
+                    "user_id":          int(row["user_id"]),
+                    "questao":          str(row["questao"]),
+                    "grupo":            grupo,
+                    "momento_entrega":  row["momento_entrega"].strftime("%Y-%m-%d %H:%M:%S") if pd.notna(row["momento_entrega"]) else None,
+                    "pontuacao":        int(row["pontuacao"]) if pd.notna(row["pontuacao"]) else None,
+                }
+            ) 
+
     return rows, numero_da_questao, numero_da_alternativa
 
 def importar_csvs(

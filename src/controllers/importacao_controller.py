@@ -2,14 +2,13 @@ import threading
 
 from flask import request
 from flask_smorest import Blueprint
-from src.schemas import ImportacaoResponseSchema
-from src.services.importacao_service import importar_csvs, AREAS_VALIDAS, PlanilhaInvalida
+from src.schemas import ImportacaoResponseSchema, TurmasPlanilhaResponseSchema
+from src.services.importacao_service import importar_csvs, listar_turmas, AREAS_VALIDAS, LETRAS_TURMA, PlanilhaInvalida
 
 importacao = Blueprint("importacao", __name__, description="Importação de provas via CSV")
 
 PERIODOS_VALIDOS  = {"matutino", "vespertino"}
 BIMESTRES_VALIDOS = {"1B", "2B"}
-LETRAS_TURMA      = set("ABCDEFGHIJKLMNOPQRSTUVWX")
 CAMPOS_AREA = {
     'arquivo_cod': 'COD',
     'arquivo_cn':  'CN',
@@ -19,6 +18,20 @@ CAMPOS_AREA = {
 
 # A staging migration é uma tabela só: um import por vez, senão um apaga a do outro
 _trava_importacao = threading.Lock()
+
+
+@importacao.route('/turmas', methods=['POST'])
+@importacao.response(200, TurmasPlanilhaResponseSchema)
+def turmas_da_planilha():
+    """Diz quais turmas a coluna de turma da planilha tem e quantos alunos há em cada uma. Não importa nada."""
+    arquivo = request.files.get('arquivo')
+    if not arquivo:
+        return {"mensagem": "Envie o CSV no campo 'arquivo'"}, 400
+
+    try:
+        return listar_turmas(arquivo.read(), arquivo.filename or 'arquivo.csv')
+    except PlanilhaInvalida as e:
+        return {"mensagem": str(e)}, 400
 
 
 @importacao.route('/importar', methods=['POST'])
