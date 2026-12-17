@@ -90,8 +90,8 @@ class DLComparisonResponseSchema(ma.Schema):
 
 class QuestionInfoSchema(ma.Schema):
     idQuestao = ma.fields.Int()
-    nome = ma.fields.Str(allow_none=True)
     descricao = ma.fields.Str(allow_none=True)
+    observacao = ma.fields.Str(allow_none=True)
     dificuldade = ma.fields.Str(allow_none=True)
     erradas = ma.fields.Int()
     corretas = ma.fields.Int()
@@ -102,6 +102,22 @@ class QuestionInfoSchema(ma.Schema):
 class ImportacaoResponseSchema(ma.Schema):
     linhas_importadas = ma.fields.Int()
     mensagem = ma.fields.Str()
+
+
+class TurmaAlunosSchema(ma.Schema):
+    turma = ma.fields.Str()
+    alunos = ma.fields.Int()
+
+
+class TurmaForaDoPadraoSchema(ma.Schema):
+    valor = ma.fields.Str()
+    alunos = ma.fields.Int()
+
+
+class TurmasPlanilhaResponseSchema(ma.Schema):
+    turmas = ma.fields.List(ma.fields.Nested(TurmaAlunosSchema))
+    fora_do_padrao = ma.fields.List(ma.fields.Nested(TurmaForaDoPadraoSchema))
+    mensagem = ma.fields.Str()                 # só nas respostas de erro
 
 
 class KmeansClusterAssignmentSchema(ma.Schema):
@@ -207,3 +223,15 @@ class ComparisonResponseSchema(ma.Schema):
         keys=ma.fields.Str(), values=ma.fields.Nested(KmeansClusterStatsSchema), load_default={}
     )
     kmeans_chart_image = ma.fields.Str(allow_none=True)
+
+
+class ParAnaliseGeralSchema(ma.Schema):
+    hamming_distance = ma.fields.Int(allow_none=True)
+    jaccard_index = ma.fields.Float(allow_none=True)
+    diff_entrega_segundos = ma.fields.Int(allow_none=True)
+
+
+class AnaliseGeralResponseSchema(ma.Schema):
+    provas_analisadas = ma.fields.Int()
+    total_pares = ma.fields.Int()
+    pares = ma.fields.List(ma.fields.Nested(ParAnaliseGeralSchema))

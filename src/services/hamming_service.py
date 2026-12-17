@@ -22,6 +22,20 @@ class HammingService:
         Sorts by itemId to ensure consistent ordering before comparison.
         Returns (similarity, distance): similarity as float 0.0-1.0, distance as raw count.
         """
+        # (,) => (0,1)
+        #
+        # [
+        #     (2,"a"),
+        #     (1,"b"),
+        #     (3,"c")
+        # ]
+        #
+        # O mesmo que
+        #     s1 = []
+        #
+        #     for _, r in sorted(seq1, key=lambda x: x[0]):
+        #         s1.append(r)
+
         s1 = [r for _, r in sorted(seq1, key=lambda x: x[0])]
         s2 = [r for _, r in sorted(seq2, key=lambda x: x[0])]
 
