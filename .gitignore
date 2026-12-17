@@ -26,3 +26,9 @@ src/public/cache/
 
 # Generated charts
 src/public/**/*.png
+
+# dados de alunos (menores, sob termo de confidencialidade): nunca versionar
+*.csv
+/kmeans_preprocessing/data/
+/kmeans_preprocessing/data_v2/
+debug_*.json
